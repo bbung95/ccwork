@@ -28,6 +28,10 @@ test.describe('태그 — 저장 영속성 (E2E 고유 검증)', () => {
 
     await page.getByRole('button', { name: '저장' }).click();
 
+    // 저장(POST) 완료 신호 — 사이드바에 노트가 떠야 서버 반영이 끝난 것.
+    // 그 전에 reload하면 in-flight 요청이 잘려 저장이 유실된다(고정 delay 대신 결정적 대기).
+    await expect(page.getByText(title)).toBeVisible();
+
     // 단위 테스트가 못 하는 검증: 새로고침 후에도 실제 서버에 남아있는가
     await page.reload();
     await page.getByText(title).click();
@@ -56,6 +60,9 @@ test.describe('태그 — 저장 영속성 (E2E 고유 검증)', () => {
     // drop 태그 제거 후 재저장 → 제거가 서버에 반영되는지 확인
     await page.getByRole('button', { name: 'drop 삭제' }).click();
     await page.getByRole('button', { name: '저장' }).click();
+
+    // 저장(PATCH) 완료 신호 — 버튼이 '저장 중...'에서 '저장'으로 되돌아오면 onDone까지 끝난 것.
+    await expect(page.getByRole('button', { name: '저장', exact: true })).toBeVisible();
 
     await page.reload();
     await page.getByText(title).click();
