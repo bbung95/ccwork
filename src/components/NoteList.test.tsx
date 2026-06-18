@@ -142,4 +142,132 @@ describe('NoteList', () => {
     expect(screen.getByRole('button', { name: 'react' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByText('Note Vue')).not.toBeInTheDocument();
   });
+
+  const FILTER_EMPTY_MESSAGE = '선택한 태그와 일치하는 노트가 없습니다.';
+  const NO_NOTES_MESSAGE = '노트가 없습니다';
+
+  describe('필터 빈 상태 메시지', () => {
+    it('should render "선택한 태그와 일치하는 노트가 없습니다." when a tag is selected and no note matches the OR condition', async () => {
+      const notes = [
+        makeNote({ id: '1', title: 'Note React', tags: ['react'] }),
+        makeNote({ id: '2', title: 'Note Vue', tags: ['vue'] }),
+      ];
+      mockUseNotes.mockReturnValue(mockContext(notes));
+
+      render(<NoteList selectedNoteId={null} onSelect={vi.fn()} />);
+
+      // 'react'를 선택 후 'react' 노트까지 매칭 0개로 만들기 위해
+      // 두 노트 모두 'vue'만 갖도록 구성하는 대신, react 선택 시 매칭은 1개이므로
+      // 매칭 0개를 만들기 위해 노트들이 선택 태그를 보유하지 않도록 설계한다.
+      // react/vue 칩이 모두 떠 있으나, react 노트를 삭제해 매칭 0개를 유도한다.
+      mockUseNotes.mockReturnValue(
+        mockContext([makeNote({ id: '2', title: 'Note Vue', tags: ['vue'] })]),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'react' }));
+
+      expect(screen.getByText(FILTER_EMPTY_MESSAGE)).toBeInTheDocument();
+    });
+
+    it('should hide the filter empty message and render all notes again when the selected chip is clicked off', async () => {
+      const notes = [
+        makeNote({ id: '1', title: 'Note React', tags: ['react'] }),
+        makeNote({ id: '2', title: 'Note Vue', tags: ['vue'] }),
+      ];
+      mockUseNotes.mockReturnValue(mockContext(notes));
+
+      const { rerender } = render(<NoteList selectedNoteId={null} onSelect={vi.fn()} />);
+
+      // 'react' 선택 → react 노트가 삭제된 데이터로 갱신 → 매칭 0개(필터 빈 상태)
+      await userEvent.click(screen.getByRole('button', { name: 'react' }));
+      mockUseNotes.mockReturnValue(
+        mockContext([makeNote({ id: '2', title: 'Note Vue', tags: ['vue'] })]),
+      );
+      rerender(<NoteList selectedNoteId={null} onSelect={vi.fn()} />);
+
+      // 필터 빈 상태 메시지가 표시되고 노트는 보이지 않는다 (Red에서 실패해야 함)
+      expect(screen.getByText(FILTER_EMPTY_MESSAGE)).toBeInTheDocument();
+      expect(screen.queryByText('Note Vue')).not.toBeInTheDocument();
+
+      // react 노트를 복원한 데이터로 되돌리면 선택('react')과 매칭되어
+      // 빈 상태 메시지가 사라지고 노트가 다시 표시된다
+      mockUseNotes.mockReturnValue(mockContext(notes));
+      rerender(<NoteList selectedNoteId={null} onSelect={vi.fn()} />);
+
+      expect(screen.queryByText(FILTER_EMPTY_MESSAGE)).not.toBeInTheDocument();
+      expect(screen.getByText('Note React')).toBeInTheDocument();
+    });
+
+    it('should render the existing "노트가 없습니다" empty state (not the filter empty message) when there are no notes and no tag is selected', () => {
+      mockUseNotes.mockReturnValue(mockContext([]));
+
+      render(<NoteList selectedNoteId={null} onSelect={vi.fn()} />);
+
+      expect(screen.getByText(NO_NOTES_MESSAGE)).toBeInTheDocument();
+      expect(screen.queryByText(FILTER_EMPTY_MESSAGE)).not.toBeInTheDocument();
+    });
+
+    it('should NOT render the filter empty message when no tag is selected even though some notes exist', () => {
+      const notes = [
+        makeNote({ id: '1', title: 'Note React', tags: ['react'] }),
+        makeNote({ id: '2', title: 'Note Vue', tags: ['vue'] }),
+      ];
+      mockUseNotes.mockReturnValue(mockContext(notes));
+
+      render(<NoteList selectedNoteId={null} onSelect={vi.fn()} />);
+
+      expect(screen.queryByText(FILTER_EMPTY_MESSAGE)).not.toBeInTheDocument();
+    });
+
+    it('should NOT render the filter empty message when a selected tag matches at least one note', async () => {
+      const notes = [
+        makeNote({ id: '1', title: 'Note React', tags: ['react'] }),
+        makeNote({ id: '2', title: 'Note Vue', tags: ['vue'] }),
+      ];
+      mockUseNotes.mockReturnValue(mockContext(notes));
+
+      render(<NoteList selectedNoteId={null} onSelect={vi.fn()} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'react' }));
+
+      expect(screen.queryByText(FILTER_EMPTY_MESSAGE)).not.toBeInTheDocument();
+      expect(screen.getByText('Note React')).toBeInTheDocument();
+    });
+
+    it('should keep showing the TagFilter chips while the filter empty message is displayed', async () => {
+      const notes = [
+        makeNote({ id: '1', title: 'Note React', tags: ['react'] }),
+        makeNote({ id: '2', title: 'Note Vue', tags: ['vue'] }),
+      ];
+      mockUseNotes.mockReturnValue(mockContext(notes));
+
+      render(<NoteList selectedNoteId={null} onSelect={vi.fn()} />);
+
+      mockUseNotes.mockReturnValue(
+        mockContext([makeNote({ id: '2', title: 'Note Vue', tags: ['vue'] })]),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'react' }));
+
+      expect(screen.getByText(FILTER_EMPTY_MESSAGE)).toBeInTheDocument();
+      expect(screen.getByTestId('tag-filter')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'vue' })).toBeInTheDocument();
+    });
+
+    it('should render the filter empty message exactly once (not alongside the "노트가 없습니다" message) when a tag is selected but unmatched', async () => {
+      const notes = [
+        makeNote({ id: '1', title: 'Note React', tags: ['react'] }),
+        makeNote({ id: '2', title: 'Note Vue', tags: ['vue'] }),
+      ];
+      mockUseNotes.mockReturnValue(mockContext(notes));
+
+      render(<NoteList selectedNoteId={null} onSelect={vi.fn()} />);
+
+      mockUseNotes.mockReturnValue(
+        mockContext([makeNote({ id: '2', title: 'Note Vue', tags: ['vue'] })]),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'react' }));
+
+      expect(screen.getAllByText(FILTER_EMPTY_MESSAGE)).toHaveLength(1);
+      expect(screen.queryByText(NO_NOTES_MESSAGE)).not.toBeInTheDocument();
+    });
+  });
 });
