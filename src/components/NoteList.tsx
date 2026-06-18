@@ -10,7 +10,7 @@ interface NoteListProps {
 
 export function NoteList({ selectedNoteId, onSelect }: NoteListProps) {
   const { notes, loading, error, deleteNote } = useNotes();
-  const { allTags, selectedTags, toggleTag, filteredNotes } = useFilter(notes);
+  const { allTags, selectedTags, toggleTag, filteredNotes, clearFilter } = useFilter(notes);
 
   if (loading) {
     return <p className="text-sm text-muted-foreground text-center py-8">로딩 중...</p>;
@@ -26,7 +26,12 @@ export function NoteList({ selectedNoteId, onSelect }: NoteListProps) {
 
   return (
     <>
-      <TagFilter tags={allTags} selectedTags={selectedTags} onToggleTag={toggleTag} />
+      <TagFilter
+        tags={allTags}
+        selectedTags={selectedTags}
+        onToggleTag={toggleTag}
+        onClearFilter={clearFilter}
+      />
       <p className="text-xs font-semibold tracking-widest uppercase text-muted-foreground px-1 pb-1">
         노트 {filteredNotes.length}개
       </p>
