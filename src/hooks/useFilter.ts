@@ -11,10 +11,14 @@ export function useFilter(notes: Note[]) {
     );
   };
 
+  const clearFilter = () => {
+    setSelectedTags([]);
+  };
+
   const filteredNotes =
     selectedTags.length === 0
       ? notes
       : notes.filter((note) => note.tags?.some((tag) => selectedTags.includes(tag)));
 
-  return { allTags, selectedTags, toggleTag, filteredNotes };
+  return { allTags, selectedTags, toggleTag, filteredNotes, clearFilter };
 }
