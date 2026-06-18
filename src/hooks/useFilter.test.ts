@@ -141,3 +141,33 @@ describe('useFilter — 선택/필터링 (#14)', () => {
     expect(result.current.filteredNotes.map((n) => n.id)).toEqual(['1']);
   });
 });
+
+describe('useFilter — 필터 초기화 (#15)', () => {
+  it('should reset selectedTags to empty and return all notes in filteredNotes when called with tags selected', () => {
+    const notes = [makeNote({ id: '1', tags: ['react'] }), makeNote({ id: '2', tags: ['vue'] })];
+    const { result } = renderHook(() => useFilter(notes));
+    act(() => {
+      result.current.toggleTag('react');
+    });
+    expect(result.current.selectedTags).toEqual(['react']);
+
+    act(() => {
+      result.current.clearFilter();
+    });
+
+    expect(result.current.selectedTags).toEqual([]);
+    expect(result.current.filteredNotes.map((n) => n.id)).toEqual(['1', '2']);
+  });
+
+  it('should keep selectedTags empty (idempotent) when called while no tag is selected', () => {
+    const notes = [makeNote({ id: '1', tags: ['react'] })];
+    const { result } = renderHook(() => useFilter(notes));
+    expect(result.current.selectedTags).toEqual([]);
+
+    act(() => {
+      result.current.clearFilter();
+    });
+
+    expect(result.current.selectedTags).toEqual([]);
+  });
+});
